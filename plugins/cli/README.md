@@ -34,6 +34,33 @@ beside it and esbuild in `libexec/`; there is no Python and no Rust in it. The v
 (`ARDIA_PLUGIN_VERSION` overrides it for a local build). It needs Bun 1.4.5 and a C compiler; `scripts/build.sh --help`
 lists the rest.
 
+## Windows preview
+
+Build on Windows with Git Bash, Bun 1.4.5, Node.js and npm. Run
+`sh plugins/cli/build.sh out` from the repository root. Keep `out/cli/bin/ardia.exe`
+and `out/cli/libexec` together in that layout. Add the absolute path to the
+`bin` folder to your user PATH and open a new terminal.
+
+Start the GPUI browser with command control enabled, then run these in PowerShell.
+
+```powershell
+ardia --version
+ardia call status
+ardia methods
+```
+
+For a separate preview, pass the browser's own `--data-dir` to the CLI.
+For example, use `ardia --data-dir "$env:LOCALAPPDATA\Ardia Preview" call status`.
+The folder must be private to your account. If the browser refuses to create its
+control file, check for inherited write permissions on that folder.
+
+Agents can run `ardia mcp` over standard input and output. Codex and Antigravity
+can keep a session across shell restarts when they pass their conversation ID.
+For other clients, set a distinct `ARDIA_AGENT_ID` per conversation.
+Only run trusted scripts. Windows runs them with your account's permissions
+without an OS sandbox. The separate `ardia computer` desktop driver is unavailable
+on Windows.
+
 ## Release
 
 The command has its own version and releases, apart from Ardia's. Bump `version` in `plugin.json`, merge, and push
@@ -83,6 +110,14 @@ collected, by which time the number belongs to something else: a folder, a socke
 fails on a `stdio` option whose array has `"pipe"` past index 2, or on `stdio[3]` and later read as `.stdio[n]`,
 `.stdio?.[n]` or `["stdio"][n]`. To hand a child a descriptor past 2, redirect it from one of 0-2 in a shell, with the
 program as the shell's `$0`: `sh -c 'exec "$0" daemon 3>&1 1>&2' /path/to/ardia-core`.
+
+On macOS a program can finish before Bun starts watching it. Bun then reports its end, and throws away output nobody
+listens to yet, before the promise callbacks after `spawn()` run. So `spawnGroup` (`ts/src/proc/group.ts`) takes its
+listeners as an argument and attaches them in the same step as `spawn()`: never add an output listener after awaiting
+it. Under `bun test`, Bun 1.4.5 reports such an end inside `spawn()` itself for the first program a file starts
+(oven-sh/bun#45483), so `ts/bunfig.toml` preloads `ts/tests/event-loop-turn.ts`, which waits one event-loop turn before
+the hooks and tests; run `bun test` from `ts`, where Bun reads that file. `ts/tests/early-exit.test.ts` holds every
+`spawn` until the program has ended and checks both.
 
 The command and Ardia talk over the control socket, whose protocol both sides check at `hello`
 (`ts/src/protocol.ts` `PROTOCOL`, `MIN_APP_PROTOCOL`; ardia's `automationMethods.ts` `PROTOCOL`,

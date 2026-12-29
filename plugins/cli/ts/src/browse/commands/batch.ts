@@ -4,6 +4,7 @@ import path from "node:path";
 import { codeLine } from "./batch-line.ts";
 import { opaqueSlot } from "../opaque.ts";
 import { waitTakesNext } from "../wait-flags.ts";
+import { expandUser, WINDOWS } from "../../paths.ts";
 import { redact, redactJson } from "../../redact.ts";
 import { BrowseError, ConnectionLost, OutcomeUnknown, StaleRef, Usage } from "../daemon-errors.ts";
 import type { JsonObject } from "../../json.ts";
@@ -11,7 +12,7 @@ import { cappedCutAt, OUTPUT_CAP, pyValue, type ReadDelta, Result } from "../dae
 import { AS_TEXT, content, savedBodyLine, TAKES_OUT } from "../outfile.ts";
 import { add, failedStep, flag } from "../metrics.ts";
 import { wellFormed, writeAllFd } from "../paths.ts";
-import { Ctx } from "./ctx.ts";
+import { Ctx, wantsShow } from "./ctx.ts";
 import { asksHelp, hooks, register } from "./index.ts";
 import { canonical, own } from "../engine/command.ts";
 import { type NavOrigins, navSuccessor, noteOrigins, staleMatches } from "../engine/heal.ts";
@@ -34,7 +35,6 @@ import { ALIASES as READ_ALIASES, flags as readFlags } from "../read/args.ts";
 import { scrolls as readScrolls } from "../read/scroll.ts";
 import { applyReadDelta, textArgs } from "./read-page.ts";
 import { parseReadUrls } from "./read-urls.ts";
-import { wantsShow } from "./core.ts";
 import { cmdTab, TAB_FLAGS } from "./tabs.ts";
 import { splitlines, trimSpace } from "../../util/space.ts";
 import { groupThousands } from "../../util/numbers.ts";
@@ -171,7 +171,7 @@ export function takeOut(argv: string[], command: string): [string[], string | nu
 }
 
 export function saveText(given: string, text: string | Uint8Array): string {
-  const target = given.startsWith("~/") ? path.join(process.env["HOME"] ?? "~", given.slice(2)) : given;
+  const target = WINDOWS ? expandUser(given) : given.startsWith("~/") ? path.join(process.env["HOME"] ?? "~", given.slice(2)) : given;
   let isDir = false;
   try {
     isDir = fs.statSync(target).isDirectory();
